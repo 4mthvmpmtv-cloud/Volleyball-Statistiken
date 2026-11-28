@@ -1,7 +1,7 @@
-const version = 'volleyball-v11.0.7';
+const version = 'volleyball-v11.0.8';
 const resolve = path => new URL(path, self.registration.scope).href;
 const shell = resolve('./index.html');
-const assets = ['./pdf-report.js', './vendor/pdf-lib.min.js'].map(resolve);
+const assets = ['./pdf-report.js', './archive-reports.js', './vendor/pdf-lib.min.js'].map(resolve);
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(version).then(cache => cache.addAll([shell, ...assets])).then(() => self.skipWaiting()));
 });
