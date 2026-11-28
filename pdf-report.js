@@ -46,7 +46,8 @@
       const game = ['timeline','rotation'].includes(tab) && !complete ? game100() : null;
       const report = scoped ? $('matchReport').textContent : game?.name || '';
       const title = complete ? 'Vollständiger Spielbericht' : $('reporttabs').querySelector('.active')?.textContent || 'Analysebericht';
-      return {title, report, name: game?.name || (scoped ? match.name : title), context: context.filter(Boolean), chartNodes};
+      const archived = !complete && selectedMatch100 !== 'current' ? archive100.find(item => item.id === selectedMatch100) : null;
+      return {title:archived ? `${archived.name || 'Archiviertes Spiel'} · ${title}` : title, report, name: archived?.name || game?.name || (scoped ? match.name : title), context: context.filter(Boolean), chartNodes};
     } finally {
       fullReport = false;
       if (complete) {
@@ -216,6 +217,11 @@
 
     async function visit(node) {
       if (node.nodeType !== Node.ELEMENT_NODE || node.hidden) return;
+      if (node.classList.contains('pdf-break108')) {
+        newPage();
+        for (const child of node.children) await visit(child);
+        return;
+      }
       const tag = node.tagName.toLowerCase();
       if (['button','input','label'].includes(tag)) return;
       if (tag === 'select') {
@@ -264,6 +270,27 @@
       console.error('PDF-Export',error);
     }
   }
+
+  window.createVolleyballPdf = async report => {
+    const request = ++generation;
+    file = undefined;
+    shareButton.hidden = downloadButton.hidden = true;
+    status.textContent = 'PDF wird erstellt …';
+    if (!dialog.open) dialog.showModal();
+    try {
+      const result = await createPdf(report);
+      if (request !== generation) return;
+      file = result;
+      downloadButton.hidden = false;
+      shareButton.hidden = !navigator.share || !navigator.canShare?.({files:[file]});
+      status.textContent = shareButton.hidden
+        ? 'PDF ist fertig. Du kannst es herunterladen.'
+        : 'PDF ist fertig. Wähle im Teilen-Menü zum Beispiel AirDrop oder Mail.';
+    } catch (error) {
+      if (request === generation) status.textContent = 'Das PDF konnte nicht erstellt werden. Bitte versuche es erneut.';
+      console.error('PDF-Export',error);
+    }
+  };
 
   $('pdf').onclick = () => prepare(false);
   $('fullpdf').onclick = () => prepare(true);
