@@ -27,6 +27,7 @@
   function archiveRows() {
     if (!archive100.length) return '<p>Noch keine Spiele archiviert.</p>';
     return '<div class="archiveTools108"><button id="dayPdf108" type="button">Tagesverlauf-PDF für Auswahl</button><span id="dayPdfHint108" role="status">Spiele markieren, anschließend den Tagesverlauf erstellen.</span></div>' +
+      '<div class="archiveImport108"><button id="archiveImportButton108" type="button">Archivspiele von anderem Gerät übernehmen</button><input id="archiveImportFile108" type="file" accept=".json,application/json" hidden><span id="archiveImportStatus108" role="status">Import ergänzt nur Spiele; Kader und aktuelles Spiel bleiben erhalten.</span></div>' +
       '<table><thead><tr><th>Auswahl</th><th>Spiel</th><th>Datum</th><th>Saison</th><th>Ergebnis</th><th>Aktion</th></tr></thead><tbody>' +
       [...archive100].sort((a,b) => new Date(b.date) - new Date(a.date)).map(game =>
         '<tr><td><input type="checkbox" data-day-game108="' + esc(game.id) + '" aria-label="' + esc(game.name) + ' für Tagesbericht auswählen" ' + (selectedForDay.has(game.id) ? 'checked' : '') + '></td>' +
@@ -120,6 +121,46 @@
     };
     for (const button of document.querySelectorAll('[data-open-archive108]')) button.onclick = () => showArchive(button.dataset.openArchive108);
     if ($('dayPdf108')) $('dayPdf108').onclick = createDayPdf;
+    if ($('archiveImportButton108')) $('archiveImportButton108').onclick = () => $('archiveImportFile108').click();
+    if ($('archiveImportFile108')) $('archiveImportFile108').onchange = importArchiveBackup;
+  }
+
+  async function importArchiveBackup(event) {
+    const input = event.currentTarget;
+    const status = $('archiveImportStatus108');
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      const backup = JSON.parse(await file.text());
+      let source = Array.isArray(backup) ? backup : backup?.data?.[archiveKey100];
+      if (typeof source === 'string') source = JSON.parse(source);
+      if (!Array.isArray(source)) throw new Error('Archivdaten fehlen.');
+      const valid = source.filter(game => game && typeof game.id === 'string' && Array.isArray(game.sets) && Array.isArray(game.players));
+      if (!valid.length) throw new Error('Die Sicherung enthält keine gültigen archivierten Spiele.');
+      const existing = new Set(archive100.map(game => game.id));
+      const additions = valid.filter(game => !existing.has(game.id));
+      if (!additions.length) {
+        status.textContent = 'Diese Spiele sind bereits im Archiv. Es wurden keine Daten geändert.';
+        return;
+      }
+      const imported = JSON.parse(JSON.stringify(additions));
+      for (const game of imported) {
+        for (const player of game.players || []) player.stats = clean(player.stats, game.schema);
+        for (const set of game.sets || []) if (set.stats) set.stats = set.stats.map(row => clean(row, game.schema));
+        game.schema = 111;
+      }
+      const merged = [...archive100, ...imported];
+      localStorage.setItem(archiveKey100, JSON.stringify(merged));
+      archive100 = merged;
+      selectedForDay.clear();
+      const message = additions.length + ' Spiel' + (additions.length === 1 ? '' : 'e') + ' übernommen. Vorhandene Spiele und andere lokale Daten blieben erhalten.';
+      charts();
+      if ($('archiveImportStatus108')) $('archiveImportStatus108').textContent = message;
+    } catch (error) {
+      status.textContent = 'Import nicht möglich: ' + (error.message || 'Datei konnte nicht gelesen werden.');
+    } finally {
+      input.value = '';
+    }
   }
 
   function createDayPdf() {
@@ -189,7 +230,7 @@
   }
 
   const archiveStyles = document.createElement('style');
-  archiveStyles.textContent = '.archiveTools108{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}.archiveTools108 [role=status]{font-size:12px;color:var(--muted9)}.archiveSets108{display:block;color:var(--muted9);font-size:11px;margin-top:4px}.archiveAnalysis108{display:grid;gap:10px}.archiveAnalysis108 table{min-width:0;table-layout:auto}.archivedHead108{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;padding:14px;border:1px solid var(--edge9);border-radius:14px;background:var(--soft9)}.archivedHead108 small{color:var(--muted9);letter-spacing:.08em;font-size:10px}.archivedHead108 h2{margin:4px 0}.archivedHead108 strong{font-size:24px;color:var(--green9)}.archivedHead108 label{display:grid;gap:4px}.dayReport108{font-family:Arial,sans-serif;color:#183b2c}.dayReport108 table{width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;font-size:10px}.dayReport108 th,.dayReport108 td{min-width:0;padding:5px;border:1px solid #d5e0d7;overflow-wrap:anywhere;text-align:left}.dayReport108 th:first-child,.dayReport108 td:first-child{width:25%;position:static}.dayReport108 tr>*:nth-child(2){width:15%}.dayReport108 tr>*:last-child{width:7%;text-align:center}.pdf-break108{break-before:page}';
+  archiveStyles.textContent = '.archiveTools108,.archiveImport108{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}.archiveTools108 [role=status],.archiveImport108 [role=status]{font-size:12px;color:var(--muted9)}.archiveSets108{display:block;color:var(--muted9);font-size:11px;margin-top:4px}.archiveAnalysis108{display:grid;gap:10px}.archiveAnalysis108 table{min-width:0;table-layout:auto}.archivedHead108{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;padding:14px;border:1px solid var(--edge9);border-radius:14px;background:var(--soft9)}.archivedHead108 small{color:var(--muted9);letter-spacing:.08em;font-size:10px}.archivedHead108 h2{margin:4px 0}.archivedHead108 strong{font-size:24px;color:var(--green9)}.archivedHead108 label{display:grid;gap:4px}.dayReport108{font-family:Arial,sans-serif;color:#183b2c}.dayReport108 table{width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;font-size:10px}.dayReport108 th,.dayReport108 td{min-width:0;padding:5px;border:1px solid #d5e0d7;overflow-wrap:anywhere;text-align:left}.dayReport108 th:first-child,.dayReport108 td:first-child{width:25%;position:static}.dayReport108 tr>*:nth-child(2){width:15%}.dayReport108 tr>*:last-child{width:7%;text-align:center}.pdf-break108{break-before:page}';
   document.head.append(archiveStyles);
 
   attachArchiveControls();
